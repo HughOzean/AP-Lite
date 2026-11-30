@@ -7,8 +7,10 @@
 ## 运行
 
 - **macOS 13 及以上**：解压 `dist/AP-Lite-macOS-universal.zip`，将 `AP Lite.app` 放入「应用程序」后打开。通用包包含 Apple 芯片和 Intel 两种架构，仅作本地 ad-hoc 签名。
-- **Windows x64**：解压 `dist/AP-Lite-Windows-x64.zip`，保留整个文件夹，运行 `APLite.exe`。Windows 使用 Microsoft Edge WebView2 Runtime。若精简版系统缺少组件，可从 [Microsoft 获取 WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
-- 两个压缩包均内置解码器。界面使用系统 WebView，播放时启动本地 FFmpeg 并以流式 PCM 输出到音频设备。
+- **Windows x64 安装版**：双击下载的 `.exe` 文件，按提示安装，然后从「开始」菜单打开 AP Lite。[下载 Windows 安装包](https://github.com/HughOzean/AP-Lite/releases/latest/download/AP-Lite-Windows-x64-Setup.exe)
+- **Windows x64 便携版**：将 ZIP 完整解压到固定文件夹，运行其中的 `APLite.exe`。[下载便携版 ZIP](https://github.com/HughOzean/AP-Lite/releases/latest/download/AP-Lite-Windows-x64.zip)
+- Windows 版使用 Microsoft Edge WebView2 Runtime。若系统提示缺少此组件，可从 [Microsoft 获取 WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+- 所有分发包均内置解码器。界面使用系统 WebView，播放时启动本地 FFmpeg 并以流式 PCM 输出到音频设备。
 
 ## 播放与歌词
 
@@ -32,13 +34,13 @@
 
 ## 自动更新
 
-从 1.1.0 起，正式版在启动后及运行期间定期检查 GitHub Releases。发现较新的稳定版后，播放器会在后台下载对应系统的安装包，校验 Ed25519 签名、文件长度和 SHA-256，准备好后在正常退出时安装。也可以在「设置 → 软件更新」检查状态或选择「立即重启并更新」。请将播放器保存在当前用户可写的固定位置。此前没有更新功能的版本，需要从下载页手动安装一次。
+从 1.1.0 起，正式版在启动后及运行期间定期检查 GitHub Releases。Windows 安装版和便携版共用同一个 ZIP 更新包。播放器在后台下载对应系统的更新包，校验更新清单的 Ed25519 签名及文件的长度和 SHA-256，准备好后在正常退出时安装。也可以在「设置 → 软件更新」检查状态或选择「立即重启并更新」。请将播放器保存在当前用户可写的固定位置。此前没有更新功能的版本，需要从下载页手动安装一次。
 
 ## 发布新版本
 
 1. 将 `VERSION` 提升至新的稳定版本号，例如从 `1.1.0` 提升到 `1.1.1`，与要发布的代码一起推送到 `main`。普通代码推送运行测试，版本号变更会额外触发发布流程。
 2. GitHub Actions 编译 macOS 通用包和 Windows x64 包，检查随包解码器，再使用仓库 Secret `APLITE_UPDATE_SIGNING_SEED` 为更新清单签名。发布脚本校验签名公钥与 `build/update-public-key.txt` 一致。
-3. 验证通过后，工作流将两个 ZIP、对应的 FFmpeg 源代码、`update.json` 和 `update.json.sig` 一起发布到 GitHub Releases。下载页与客户端都读取最新稳定版。发布失败时可从 Actions 重新运行对应工作流。
+3. 验证通过后，工作流将 Windows `.exe` 安装包、两个平台的 ZIP、对应的 FFmpeg 源代码、`update.json` 和 `update.json.sig` 一起发布到 GitHub Releases。下载页与客户端都读取最新稳定版。发布失败时可从 Actions 重新运行对应工作流。
 
 站点源文件位于 `docs/`。合并下载页改动到 `main` 后，Pages 工作流自动部署。签名私钥应由仓库维护者单独保管。
 
