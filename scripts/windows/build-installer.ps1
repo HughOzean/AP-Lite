@@ -7,9 +7,15 @@ if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable X.Y.Z versi
 
 $compiler = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
 if (-not $compiler) {
-    $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+    foreach ($programs in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        $candidate = Join-Path $programs 'Inno Setup 6\ISCC.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            $compiler = $candidate
+            break
+        }
+    }
 }
-if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'Install Inno Setup 6.5 or newer.' }
+if (-not $compiler) { throw 'Install Inno Setup 6.5 or newer.' }
 
 $staging = Join-Path ([IO.Path]::GetTempPath()) ('aplite-installer-' + [guid]::NewGuid())
 New-Item -Path $staging -ItemType Directory | Out-Null
