@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a standalone audio-only FFmpeg. Run on macOS with Xcode Command Line Tools.
+# Build audio-only FFmpeg. Darwin targets require Xcode CLT; Windows uses Zig on macOS or Linux.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 target="${1:?darwin-arm64 | darwin-amd64 | windows-amd64}"
