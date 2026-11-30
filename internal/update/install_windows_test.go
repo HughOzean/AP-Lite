@@ -1,10 +1,11 @@
 package update
 
 import (
-	"golang.org/x/sys/windows"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestPortableUpdatePreservesLibraryAndRollsBack(t *testing.T) {
@@ -46,6 +47,9 @@ func TestPortableUpdatePreservesLibraryAndRollsBack(t *testing.T) {
 	}
 	read("APLite.exe", "old")
 	read("bin/ffmpeg.exe", "old")
+	if _, err := os.Stat(filepath.Join(dest, "Licenses")); !os.IsNotExist(err) {
+		t.Fatal("rollback left new license directory", err)
+	}
 	read("Library/我的歌单.m3u8", "old")
 	if err = replaceInstallation(dest, prepare()); err != nil {
 		t.Fatal(err)
@@ -53,4 +57,16 @@ func TestPortableUpdatePreservesLibraryAndRollsBack(t *testing.T) {
 	read("APLite.exe", "new")
 	read("bin/ffmpeg.exe", "new")
 	read("Library/我的歌单.m3u8", "old")
+}
+
+func TestPortableManagedDirectoryLinkRejected(t *testing.T) {
+	exterior := t.TempDir()
+	link := filepath.Join(t.TempDir(), "bin")
+	if err := os.Symlink(exterior, link); err != nil {
+		t.Skipf("directory symlinks unavailable: %v", err)
+	}
+	if h, err := pinPlainDirectory(link); err == nil {
+		windows.CloseHandle(h)
+		t.Fatal("accepted linked decoder directory")
+	}
 }

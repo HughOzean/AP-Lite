@@ -2,13 +2,15 @@ package update
 
 import (
 	"errors"
-	"golang.org/x/sys/windows"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
+
+	"golang.org/x/sys/windows"
 )
 
 func installation(exe string) (string, error) {
@@ -67,22 +69,43 @@ func replaceInstallation(dest, prepared string) error {
 	// Install the entry point last. Each rename replaces one complete file.
 	sort.SliceStable(files, func(i, j int) bool { return files[i] != "APLite.exe" && files[j] == "APLite.exe" })
 	backup := filepath.Join(filepath.Dir(prepared), "rollback")
-	var applied []string
+	// dest is the running player's own directory. Its ancestors can legitimately
+	// have junctions or 8.3 aliases. Only inspect the archive's managed children.
+	var applied, createdDirs []string
+	var dirHandles []windows.Handle
+	for _, name := range []string{"bin", "Licenses"} {
+		dir := filepath.Join(dest, name)
+		if err = os.Mkdir(dir, 0755); err == nil {
+			createdDirs = append(createdDirs, dir)
+		} else if !errors.Is(err, fs.ErrExist) {
+			break
+		}
+		var h windows.Handle
+		h, err = pinPlainDirectory(dir)
+		if err != nil {
+			break
+		}
+		dirHandles = append(dirHandles, h)
+	}
+	defer func() {
+		for _, h := range dirHandles {
+			windows.CloseHandle(h)
+		}
+		if err != nil {
+			for _, dir := range createdDirs {
+				_ = os.Remove(dir)
+			}
+		}
+	}()
+	if err != nil {
+		return err
+	}
 	existing := make(map[string]bool)
 	for _, name := range files {
 		target := filepath.Join(dest, name)
-		dir := filepath.Dir(target)
-		if err = os.MkdirAll(dir, 0755); err != nil {
-			break
-		}
-		resolved, e := filepath.EvalSymlinks(dir)
-		if e != nil || !strings.EqualFold(resolved, dir) {
-			err = errors.New("linked portable installation directory")
-			break
-		}
 		info, e := os.Lstat(target)
 		if e == nil {
-			if !info.Mode().IsRegular() {
+			if !info.Mode().IsRegular() || info.Sys().(*syscall.Win32FileAttributeData).FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
 				err = errors.New("unexpected existing portable file")
 				break
 			}
@@ -115,6 +138,29 @@ func replaceInstallation(dest, prepared string) error {
 		}
 	}
 	return err
+}
+
+// OPEN_REPARSE_POINT inspects the directory entry itself. Keeping the handle
+// open without FILE_SHARE_DELETE prevents it from being moved during the swap.
+func pinPlainDirectory(path string) (windows.Handle, error) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+	h, err := windows.CreateFile(name, windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return 0, err
+	}
+	var info windows.ByHandleFileInformation
+	err = windows.GetFileInformationByHandle(h, &info)
+	if err == nil && (info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0) {
+		err = errors.New("linked or invalid portable installation directory")
+	}
+	if err != nil {
+		windows.CloseHandle(h)
+		return 0, err
+	}
+	return h, nil
 }
 func relaunch(dir string) error {
 	c := exec.Command(filepath.Join(dir, "APLite.exe"))
