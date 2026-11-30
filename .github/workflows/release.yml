@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# Publish one signed manifest and two complete archives as a single release.
+# Publish the tested installer and both signed-manifest update archives together.
 concurrency:
   group: ap-lite-stable-release
   cancel-in-progress: false
@@ -107,6 +107,19 @@ jobs:
         run: |
           Expand-Archive dist/AP-Lite-Windows-x64.zip -DestinationPath "$env:RUNNER_TEMP/player"
           python scripts/smoke-decoder.py "$env:RUNNER_TEMP/player/AP-Lite-Windows/bin/ffmpeg.exe"
+      - name: Build Windows installer from the release ZIP
+        shell: pwsh
+        run: ./scripts/windows/build-installer.ps1
+      - name: Test Windows installation and uninstall
+        shell: pwsh
+        run: ./scripts/windows/test-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-installer
+          path: dist/AP-Lite-Windows-x64-Setup.exe
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
 
   publish:
     needs: [check, build, windows-test]
@@ -155,11 +168,11 @@ jobs:
           set -euo pipefail
           if [[ "$STATE" == new ]]; then
             gh release create "$TAG" --draft --target "$(git rev-parse HEAD)" --title "AP Lite $TAG" \
-              --notes "AP Lite for macOS (Universal) and Windows (x64). Extract the ZIP for your platform to run the player."
+              --notes "Windows x64: run AP-Lite-Windows-x64-Setup.exe to install AP Lite for your account, or use the portable ZIP. macOS: download the Universal ZIP."
           fi
           [[ "$(gh release view "$TAG" --json isDraft -q '.isDraft')" == true ]]
           cd dist
-          files=(AP-Lite-macOS-universal.zip AP-Lite-Windows-x64.zip update.json update.json.sig ffmpeg-*.tar.xz)
+          files=(AP-Lite-macOS-universal.zip AP-Lite-Windows-x64-Setup.exe AP-Lite-Windows-x64.zip update.json update.json.sig ffmpeg-*.tar.xz)
           gh release upload "$TAG" "${files[@]}" --clobber
           checkdir="$(mktemp -d)"
           for file in "${files[@]}"; do
