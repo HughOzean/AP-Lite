@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#202020">
+  <title>AP Lite 下载 · macOS 和 Windows 本地音频播放器</title>
+  <meta name="description" content="下载 AP Lite，适用于 macOS 和 Windows 的轻量本地音频播放器，支持迷你播放条、桌面 LRC 歌词和 M3U8 播放列表。">
+  <link rel="canonical" href="https://hughozean.github.io/AP-Lite/zh/">
+  <link rel="alternate" hreflang="en" href="https://hughozean.github.io/AP-Lite/">
+  <link rel="alternate" hreflang="zh-CN" href="https://hughozean.github.io/AP-Lite/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://hughozean.github.io/AP-Lite/">
+  <link rel="icon" href="../assets/ap-lite.png" type="image/png">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#download">跳至下载</a>
+  <div class="shell">
+    <header>
+      <a href="#download" class="brand" aria-label="AP Lite 首页"><img src="../assets/ap-lite.png" alt="" width="38" height="38">AP Lite</a>
+      <nav aria-label="主导航"><a href="#install">安装指南</a><a lang="en" href="https://github.com/HughOzean/AP-Lite">GitHub</a><a class="lang-switch" href="../" hreflang="en" lang="en" aria-label="Switch to English">English</a></nav>
+    </header>
+    <main>
+      <section class="hero" id="download" aria-labelledby="title">
+        <div class="intro">
+          <p class="category">本地音频播放器</p>
+          <h1 id="title" lang="en">AP <em>Lite</em></h1>
+          <p class="lead">打开你的音乐文件，在桌面跟着歌词听。<br class="wide">也可以收起列表，只留下可拖动的播放条。</p>
+          <div class="downloads">
+            <a class="download mac" href="https://github.com/HughOzean/AP-Lite/releases/latest/download/AP-Lite-macOS-universal.zip">
+              <span><strong>下载 macOS 版</strong><small>Apple 芯片 · Intel</small></span>
+            </a>
+            <a class="download win" href="https://github.com/HughOzean/AP-Lite/releases/latest/download/AP-Lite-Windows-x64.zip">
+              <span><strong>下载 Windows 版</strong><small>Windows x64</small></span>
+            </a>
+          </div>
+          <a class="history" href="https://github.com/HughOzean/AP-Lite/releases">版本记录</a>
+        </div>
+        <figure class="art">
+          <div class="print" aria-hidden="true"></div>
+          <div class="record" aria-hidden="true"><div class="label"><span>AP</span><i></i><span>Lite</span></div></div>
+          <img class="mini" src="../assets/mini-player.png" width="950" height="144" alt="迷你模式下，曲名、进度条和播放控件并排显示。">
+          <figcaption>迷你播放条预览</figcaption>
+        </figure>
+      </section>
+      <section class="guide" id="install" aria-labelledby="guide-title">
+        <div class="guide-label"><h2 id="guide-title">安装指南</h2><p>下载后解压 ZIP 文件。</p></div>
+        <div class="guide-item"><h3 lang="en">macOS</h3><p>适用于 macOS 13 及以上版本。将 <code>AP Lite.app</code> 拖入「应用程序」后打开。当前版本使用本地签名，首次打开时系统可能提示确认。</p></div>
+        <div class="guide-item"><h3 lang="en">Windows</h3><p>保留解压后的完整文件夹，双击 <code>APLite.exe</code>。若系统提示缺少 WebView2，请安装 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft WebView2 Runtime</a>。</p></div>
+      </section>
+      <details class="details">
+        <summary>安装后如何更新？</summary>
+        <p>1.1.0 起，播放器会自动从 GitHub Releases 检查并下载新版本。校验通过后，在正常退出时安装。也可以打开「设置 → 软件更新」立即重启并更新。</p>
+      </details>
+      <details class="details">
+        <summary>支持哪些音频和歌词文件？</summary>
+        <p>可播放 WAV、MP3、FLAC、Ogg Vorbis、Opus、Westwood AUD、未加密的 WMA、M4A、AAC 和 AIFF。将歌曲与同名的 <code>.lrc</code> 放在同一文件夹，即可同步显示歌词。在设置中开启「桌面悬浮歌词（置顶）」后，最小化播放器也能看歌词。</p>
+      </details>
+      <details class="details">
+        <summary>如何切换迷你模式或保存播放列表？</summary>
+        <p>点击设置旁的迷你模式按钮，或按 <kbd>⌘ / Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> 切换。播放列表可保存为 M3U8，重新打开即可按原顺序加载本地歌曲。</p>
+      </details>
+    </main>
+    <footer><span>AP Lite</span><a href="https://github.com/HughOzean/AP-Lite">查看源代码</a></footer>
+  </div>
+</body>
+</html>

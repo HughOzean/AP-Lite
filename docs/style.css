@@ -83,3 +83,14 @@ footer span { font-weight: 650; letter-spacing: -.04em; }
   .guide-label p { display: block; margin-top: 5px; }
   .download { padding: 11px 13px; }
 }
+
+nav { align-items: center; }
+.lang-switch { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 .8em; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); }
+.lang-switch:hover { border-color: var(--orange); }
+@media (max-width: 480px) {
+  header { gap: 8px; flex-wrap: wrap; padding: 8px 0; }
+  .brand { gap: 5px; font-size: 1.05rem; }
+  .brand img { width: 30px; height: 30px; }
+  nav { gap: 10px; }
+  nav a { font-size: .85rem; }
+}
