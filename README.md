@@ -1,0 +1,65 @@
+# AP Lite
+
+适用于 macOS 和 Windows 的本地音频播放器。深灰与柔橙色界面只显示播放控制、单行同步歌词和播放列表。首次启动使用中文和深色主题。
+
+[下载播放器](https://hughozean.github.io/AP-Lite/) · [GitHub Releases](https://github.com/HughOzean/AP-Lite/releases)
+
+## 运行
+
+- **macOS 13 及以上**：解压 `dist/AP-Lite-macOS-universal.zip`，将 `AP Lite.app` 放入「应用程序」后打开。通用包包含 Apple 芯片和 Intel 两种架构，仅作本地 ad-hoc 签名。
+- **Windows x64**：解压 `dist/AP-Lite-Windows-x64.zip`，保留整个文件夹，运行 `APLite.exe`。Windows 使用 Microsoft Edge WebView2 Runtime。若精简版系统缺少组件，可从 [Microsoft 获取 WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+- 两个压缩包均内置解码器。界面使用系统 WebView，播放时启动本地 FFmpeg 并以流式 PCM 输出到音频设备。
+
+## 播放与歌词
+
+选择「打开文件」或将音频、文件夹、播放列表拖入窗口。支持 WAV、MP3、FLAC、Ogg Vorbis、Opus、Westwood AUD、未加密的 WMA、M4A、AAC 和 AIFF。Westwood AUD 是带有该扩展名的一种具体编码，其他软件也可能使用相同扩展名保存不同的数据。
+
+- 单击列表中的曲目即可播放，进度条支持定位。播放栏提供播放、暂停、上一首、下一首、音量、静音和列表循环。
+- 将同名歌词放在歌曲旁边，例如 `夜航.flac` 和 `夜航.lrc`。支持 UTF-8、带 BOM 的 UTF-16、GB18030/GBK，以及多时间戳与 `[offset:毫秒]`。
+- 「自动读取同文件夹音频」默认关闭。打开此项后，打开单曲会同时添加该目录中的其他音频。打开播放列表时按文件中的顺序加载。
+- 列表右上角的保存按钮写出 UTF-8 M3U8。再次通过播放器打开该文件即可恢复队列，也可将 M3U8 与 AP Lite 关联后双击打开。同盘文件使用相对路径，可以连同曲目目录一起搬移。找不到的曲目会显示提示。
+
+## 迷你播放条与桌面歌词
+
+- 点击齿轮旁的迷你模式按钮，或按 **⌘/Ctrl + Shift + M**，即可在完整窗口和迷你播放条之间切换。拖住曲名、左侧点阵手柄或空白处即可移动播放条。展开按钮会恢复原窗口位置与大小，切换时保留播放进度与列表。
+- 在设置中开启 **桌面悬浮歌词（置顶）**。遇到带同名 LRC 的歌曲时，当前歌词会出现在其他普通窗口上方。可直接拖动歌词条调整位置；最小化播放器后歌词仍会更新，暂停时保留当前行，无歌词时自动隐藏。开关会随设置保存。
+
+## 设置
+
+右上齿轮提供中文/English、深浅色、同文件夹读取及文件关联设置。选择扩展名后点击「设置默认播放器」，再按系统界面确认。Windows 还可启用或关闭「使用 AP Lite 播放」右键项。Windows 11 的经典菜单项可能位于「显示更多选项」中。Windows 便携版建议先放到固定位置，再设置右键菜单和文件关联。
+
+快捷键为 ⌘/Ctrl + O 打开、⌘/Ctrl + S 保存、⌘/Ctrl + 逗号打开设置。焦点在播放器背景时可用空格暂停或继续。
+
+## 自动更新
+
+从 1.1.0 起，正式版在启动后及运行期间定期检查 GitHub Releases。发现较新的稳定版后，播放器会在后台下载对应系统的安装包，校验 Ed25519 签名、文件长度和 SHA-256，准备好后在正常退出时安装。也可以在「设置 → 软件更新」检查状态或选择「立即重启并更新」。请将播放器保存在当前用户可写的固定位置。此前没有更新功能的版本，需要从下载页手动安装一次。
+
+## 发布新版本
+
+1. 将 `VERSION` 提升至新的稳定版本号，例如从 `1.1.0` 提升到 `1.1.1`，与要发布的代码一起推送到 `main`。普通代码推送运行测试，版本号变更会额外触发发布流程。
+2. GitHub Actions 编译 macOS 通用包和 Windows x64 包，检查随包解码器，再使用仓库 Secret `APLITE_UPDATE_SIGNING_SEED` 为更新清单签名。发布脚本校验签名公钥与 `build/update-public-key.txt` 一致。
+3. 验证通过后，工作流将两个 ZIP、对应的 FFmpeg 源代码、`update.json` 和 `update.json.sig` 一起发布到 GitHub Releases。下载页与客户端都读取最新稳定版。发布失败时可从 Actions 重新运行对应工作流。
+
+站点源文件位于 `docs/`。合并下载页改动到 `main` 后，Pages 工作流自动部署。签名私钥应由仓库维护者单独保管。
+
+## 从源码构建
+
+在 macOS 上使用 Go（版本见 go.mod）、Xcode Command Line Tools、GNU Make 和 curl。Windows 解码器交叉编译使用 Zig 0.14.1，可用 ZIG 环境变量指定可执行文件。构建脚本从 FFmpeg 官网获取固定版本并校验 SHA-256；解码器只包含本地音频所需的输入和输出配置。
+
+```sh
+scripts/build-decoder.sh darwin-arm64
+scripts/build-decoder.sh darwin-amd64
+scripts/package.sh mac
+
+scripts/build-decoder.sh windows-amd64
+scripts/package.sh windows
+```
+
+`dist/` 包含应用、分发压缩包和对应的 FFmpeg 源代码归档。两端均从本地资源加载界面。第三方许可证及 FFmpeg 的构建方法随应用分发。
+
+```sh
+go test ./...
+APLITE_TEST_AUDIO_DEVICE=1 go test -count=1 ./internal/audio
+```
+
+音频集成测试使用 PATH 中的完整版 FFmpeg 生成样本。第二条命令在有音频输出设备的主机上执行静音播放测试。

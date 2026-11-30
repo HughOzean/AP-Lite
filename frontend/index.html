@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>AP Lite</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="window-actions">
+      <button id="window-minimize" type="button" class="window-button" data-icon="minimize" data-label="minimize"></button>
+      <button id="window-maximize" type="button" class="window-button" data-icon="maximize" data-label="maximize"></button>
+      <button id="window-close" type="button" class="window-button" data-icon="x" data-label="quit"></button>
+    </div>
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>AP <span class="brand-lite">Lite</span></div>
+    <div class="view-actions">
+      <button type="button" id="enter-mini" class="icon-button" data-icon="mini" data-label="mini" aria-keyshortcuts="Control+Shift+M Meta+Shift+M"></button>
+      <button type="button" id="settings-button" class="icon-button" data-icon="settings" data-label="settings"></button>
+    </div>
+  </header>
+  <main>
+    <section class="player" aria-labelledby="track-title">
+      <span class="mini-grip" data-label="dragBar" aria-hidden="true"></span>
+      <div class="status-line"><span id="status-dot"></span><span id="status-label">待播放</span></div>
+      <h1 id="track-title" dir="auto">尚未选择音频</h1>
+      <div id="track-detail" class="track-detail"><span id="track-format"></span><span id="track-artist" dir="auto"></span></div>
+      <div id="lyrics" class="lyrics" dir="auto" hidden></div>
+      <div class="seek-row"><time id="elapsed">0:00</time><input id="seek" type="range" min="0" max="1" step=".1" value="0" data-label="seek" disabled><time id="duration">0:00</time></div>
+      <div class="transport">
+        <div class="buttons">
+          <button type="button" id="previous" class="icon-button" data-icon="previous" data-label="previous"></button>
+          <button type="button" id="play" class="play-button" data-icon="play" data-label="play"></button>
+          <button type="button" id="next" class="icon-button" data-icon="next" data-label="next"></button>
+          <span class="divider" aria-hidden="true"></span>
+          <button type="button" id="repeat" class="icon-button" data-icon="repeat" data-label="repeatOff"></button>
+        </div>
+        <div class="volume">
+          <button type="button" id="mute" class="icon-button" data-icon="volume" data-label="mute"></button>
+          <input id="volume" type="range" min="0" max="100" step="1" value="80" data-label="volume">
+        </div>
+      </div>
+      <button type="button" id="exit-mini" class="icon-button" data-icon="expand" data-label="expand" aria-keyshortcuts="Control+Shift+M Meta+Shift+M"></button>
+    </section>
+    <section class="playlist" aria-labelledby="playlist-heading">
+      <div class="playlist-head">
+        <div class="playlist-label"><h2 id="playlist-heading" data-text="playlist">播放列表</h2><span id="count">0</span></div>
+        <div class="buttons">
+          <button type="button" id="save" class="icon-button" data-icon="save" data-label="save" disabled></button>
+          <button type="button" id="add" class="add-button"><span data-icon="plus"></span><span data-text="add">打开文件</span></button>
+        </div>
+      </div>
+      <div id="queue-area">
+        <div id="empty">
+          <span class="empty-icon" data-icon="files"></span>
+          <strong data-text="empty">播放列表为空</strong>
+          <span data-text="dropHint">将音频或播放列表拖到这里</span>
+        </div>
+        <ol id="tracks"></ol>
+      </div>
+    </section>
+  </main>
+  <div id="message" role="status" hidden><span id="message-text" dir="auto"></span><button type="button" id="dismiss" class="icon-button" data-icon="x" data-label="close"></button></div>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title" data-text="settings">设置</h2><button id="close-settings" type="button" class="icon-button" data-icon="x" data-label="close" autofocus></button></div>
+    <div class="dialog-body">
+      <label class="option" for="language"><span data-text="language">界面语言</span><select id="language"><option value="zh">简体中文</option><option value="en">English</option></select></label>
+      <label class="option" for="dark"><span data-text="dark">深色模式</span><input id="dark" class="switch" type="checkbox" role="switch"></label>
+      <label class="option" for="floating-lyrics"><span data-text="floatingLyrics">桌面悬浮歌词（置顶）</span><input id="floating-lyrics" class="switch" type="checkbox" role="switch"></label>
+      <label class="option" for="auto-folder"><span data-text="autoFolder">自动读取同文件夹音频</span><input id="auto-folder" class="switch" type="checkbox" role="switch"></label>
+      <label class="option" id="context-option" for="context-menu" hidden><span data-text="contextMenu">添加到右键菜单</span><input id="context-menu" class="switch" type="checkbox" role="switch"></label>
+      <fieldset><legend data-text="associations">默认音频播放器</legend><p id="associate-hint"></p><div id="formats"></div>
+      <button id="set-default" type="button" class="secondary-button" data-text="setDefault">设置默认播放器</button></fieldset>
+      <fieldset id="update-section"><legend data-text="updates">软件更新</legend>
+        <p id="update-status" role="status" aria-live="polite"></p>
+        <button id="update-action" type="button" class="secondary-button"></button>
+      </fieldset>
+    </div>
+  </dialog>
+</body>
+</html>

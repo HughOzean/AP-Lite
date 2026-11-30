@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleName</key><string>{{.Info.ProductName}}</string>
+    <key>CFBundleExecutable</key><string>{{.OutputFilename}}</string>
+    <key>CFBundleIdentifier</key><string>com.aplite.player</string>
+    <key>CFBundleVersion</key><string>{{.Info.ProductVersion}}</string>
+    <key>CFBundleShortVersionString</key><string>{{.Info.ProductVersion}}</string>
+    <key>CFBundleIconFile</key><string>iconfile</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Audio file</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.microsoft.waveform-audio</string>
+                <string>public.mp3</string>
+                <string>org.xiph.flac</string>
+                <string>org.xiph.ogg-audio</string>
+                <string>com.westwood.aud</string>
+                <string>com.microsoft.windows-media-wma</string>
+                <string>com.apple.m4a-audio</string>
+                <string>public.aac-audio</string>
+                <string>org.xiph.opus</string>
+                <string>public.aiff-audio</string>
+            </array>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>wav</string><string>mp3</string><string>flac</string>
+                <string>ogg</string><string>aud</string><string>wma</string>
+                <string>m4a</string><string>aac</string><string>opus</string>
+                <string>aiff</string><string>aif</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>M3U playlist</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>public.m3u-playlist</string></array>
+            <key>CFBundleTypeExtensions</key>
+            <array><string>m3u</string><string>m3u8</string></array>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>org.xiph.ogg-audio</string>
+            <key>UTTypeDescription</key><string>Ogg audio</string>
+            <key>UTTypeConformsTo</key><array><string>public.audio</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>ogg</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>org.xiph.opus</string>
+            <key>UTTypeDescription</key><string>Opus audio</string>
+            <key>UTTypeConformsTo</key><array><string>public.audio</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>opus</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.westwood.aud</string>
+            <key>UTTypeDescription</key><string>Westwood AUD audio</string>
+            <key>UTTypeConformsTo</key><array><string>public.audio</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>aud</string></array></dict>
+        </dict>
+    </array>
+</dict>
+</plist>

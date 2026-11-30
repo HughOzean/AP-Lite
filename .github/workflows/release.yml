@@ -1,0 +1,167 @@
+name: Build and publish stable update
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['VERSION']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Publish one signed manifest and two complete archives as a single release.
+concurrency:
+  group: ap-lite-stable-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+      state: ${{ steps.check.outputs.state }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check ref and existing releases
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-check.py
+
+  build:
+    needs: check
+    if: needs.check.outputs.state != 'published'
+    runs-on: macos-15
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [mac, windows]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - name: Build macOS Universal
+        if: matrix.package == 'mac'
+        run: |
+          scripts/build-decoder.sh darwin-arm64
+          scripts/build-decoder.sh darwin-amd64
+          scripts/package.sh mac
+          python3 scripts/smoke-decoder.py "dist/AP Lite.app/Contents/Resources/bin/ffmpeg"
+          unzip -tq dist/AP-Lite-macOS-universal.zip
+      - name: Cross-build Windows x64
+        if: matrix.package == 'windows'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/aplite-zig"
+          "$RUNNER_TEMP/aplite-zig/bin/pip" install --disable-pip-version-check --only-binary=:all: ziglang==0.14.1
+          export ZIG="$("$RUNNER_TEMP/aplite-zig/bin/python" -c 'import pathlib,ziglang;print(pathlib.Path(ziglang.__file__).parent/"zig")')"
+          scripts/build-decoder.sh windows-amd64
+          scripts/package.sh windows
+          unzip -tq dist/AP-Lite-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.package }}
+          path: |
+            dist/AP-Lite-*.zip
+          retention-days: 5
+          if-no-files-found: error
+          compression-level: 0
+      - name: Preserve FFmpeg corresponding source
+        if: matrix.package == 'mac'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-source
+          path: dist/ffmpeg-*.tar.xz
+          retention-days: 5
+          if-no-files-found: error
+          compression-level: 0
+
+  windows-test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: dist
+      - run: go test ./...
+      - name: Verify shipped Windows decoder
+        shell: pwsh
+        run: |
+          Expand-Archive dist/AP-Lite-Windows-x64.zip -DestinationPath "$env:RUNNER_TEMP/player"
+          python scripts/smoke-decoder.py "$env:RUNNER_TEMP/player/AP-Lite-Windows/bin/ffmpeg.exe"
+
+  publish:
+    needs: [check, build, windows-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-source
+          path: dist
+      - name: Recheck release state before signing
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-check.py
+      - name: Sign and verify both archive digests
+        if: steps.publish.outputs.state != 'published'
+        env:
+          APLITE_UPDATE_SIGNING_SEED: ${{ secrets.APLITE_UPDATE_SIGNING_SEED }}
+          VERSION: ${{ steps.publish.outputs.version }}
+        run: |
+          go run ./scripts/release-manifest -version "$VERSION"
+          go run ./scripts/release-manifest -verify -version "$VERSION"
+      - name: Stage, verify uploaded bytes, then publish
+        if: steps.publish.outputs.state != 'published'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.publish.outputs.tag }}
+          STATE: ${{ steps.publish.outputs.state }}
+          LATEST: ${{ steps.publish.outputs.latest }}
+        run: |
+          set -euo pipefail
+          if [[ "$STATE" == new ]]; then
+            gh release create "$TAG" --draft --target "$(git rev-parse HEAD)" --title "AP Lite $TAG" \
+              --notes "AP Lite for macOS (Universal) and Windows (x64). Extract the ZIP for your platform to run the player."
+          fi
+          [[ "$(gh release view "$TAG" --json isDraft -q '.isDraft')" == true ]]
+          cd dist
+          files=(AP-Lite-macOS-universal.zip AP-Lite-Windows-x64.zip update.json update.json.sig ffmpeg-*.tar.xz)
+          gh release upload "$TAG" "${files[@]}" --clobber
+          checkdir="$(mktemp -d)"
+          for file in "${files[@]}"; do
+            gh release download "$TAG" --pattern "$file" --dir "$checkdir"
+            cmp "$file" "$checkdir/$file"
+          done
+          gh release edit "$TAG" --draft=false --latest="$LATEST"
