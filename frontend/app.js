@@ -133,14 +133,14 @@ function translate() {
   drawPlayer();
 }
 
-function activeLine(seconds) {
+function nextLineIndex(seconds) {
   let low = 0, high = lines.length;
   while (low < high) {
     const middle = (low + high) >> 1;
     if (lines[middle].time <= seconds) low = middle + 1;
     else high = middle;
   }
-  return low ? lines[low-1].text : '';
+  return low;
 }
 function drawClock(seconds) {
   const duration = current?.duration || 0;
@@ -151,7 +151,8 @@ function drawClock(seconds) {
   $('seek').disabled = !current || !duration || status === 'loading';
   rangeFill($('seek'));
   $('lyrics').hidden = !lines.length;
-  const lyric = activeLine(seconds);
+  const next = nextLineIndex(seconds);
+  const lyric = next ? lines[next - 1].text : '';
   if ($('lyrics').textContent !== lyric) {
     $('lyrics').textContent = lyric;
     $('lyrics').title = lyric;
@@ -315,7 +316,10 @@ function transport(action) {
 }
 function schedulePoll() {
   clearTimeout(pollTimer);
-  if (status === 'playing') pollTimer = setTimeout(() => handle(poll()), 180);
+  if (status !== 'playing') return;
+  const next = lines[nextLineIndex(position)];
+  const delay = next ? Math.min(180, Math.max(15, (next.time - position) * 1000)) : 180;
+  pollTimer = setTimeout(() => handle(poll()), delay);
 }
 // The native end-of-track event still arrives when background WebView timers are throttled.
 function wakePlayback() {

@@ -17,29 +17,49 @@ type Line struct {
 var stamp = regexp.MustCompile(`^\[(\d{1,5}):([0-5]\d)(?:[.:](\d{1,3}))?\]`)
 var offsetTag = regexp.MustCompile(`(?im)^\s*\[offset:\s*([+-]?\d+)\s*\]\s*$`)
 
-func Lyrics(path string) ([]Line, error) {
-	expected := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
-	if _, err := os.Stat(expected); os.IsNotExist(err) {
-		dir := filepath.Dir(path)
-		items, e := os.ReadDir(dir)
-		if e != nil {
-			return nil, e
-		}
-		match := ""
-		for _, item := range items {
-			if !item.IsDir() && strings.EqualFold(item.Name(), filepath.Base(expected)) {
-				match = filepath.Join(dir, item.Name())
-				break
-			}
-		}
-		if match == "" {
-			return []Line{}, nil
-		}
-		expected = match
+// Prefer an existing LRC, including case variants on case-sensitive volumes.
+func lyricsPath(path string) (string, error) {
+	base := strings.TrimSuffix(path, filepath.Ext(path))
+	lrc := base + ".lrc"
+	if _, err := os.Stat(lrc); !os.IsNotExist(err) {
+		return lrc, err
 	}
-	txt, err := readText(expected)
+	dir := filepath.Dir(path)
+	items, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	lrcName, vttName := filepath.Base(lrc), filepath.Base(base+".vtt")
+	vtt := ""
+	for _, item := range items {
+		if item.IsDir() {
+			continue
+		}
+		name := item.Name()
+		if strings.EqualFold(name, lrcName) {
+			return filepath.Join(dir, name), nil
+		}
+		if strings.EqualFold(name, vttName) && (vtt == "" || name == vttName) {
+			vtt = filepath.Join(dir, name)
+		}
+	}
+	return vtt, nil
+}
+
+func Lyrics(path string) ([]Line, error) {
+	sidecar, err := lyricsPath(path)
 	if err != nil {
 		return nil, err
+	}
+	if sidecar == "" {
+		return []Line{}, nil
+	}
+	txt, err := readText(sidecar)
+	if err != nil {
+		return nil, err
+	}
+	if strings.EqualFold(filepath.Ext(sidecar), ".vtt") {
+		return parseVTT(txt)
 	}
 	result := []Line{}
 	offset := 0.
