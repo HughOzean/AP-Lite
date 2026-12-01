@@ -1,11 +1,12 @@
 name: Build and publish stable update
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    paths: ['VERSION']
   workflow_dispatch:
-
+    inputs:
+      approved:
+        description: 'I approve running this workflow for the selected main revision'
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 
@@ -16,6 +17,7 @@ concurrency:
 
 jobs:
   check:
+    if: inputs.approved && github.ref == 'refs/heads/main' && github.actor == 'HughOzean' && github.triggering_actor == 'HughOzean'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.check.outputs.tag }}
@@ -34,7 +36,7 @@ jobs:
 
   build:
     needs: check
-    if: needs.check.outputs.state != 'published'
+    if: github.triggering_actor == 'HughOzean' && needs.check.outputs.state != 'published'
     runs-on: ${{ matrix.package == 'mac' && 'macos-26' || 'ubuntu-24.04' }}
     timeout-minutes: 80
     strategy:
@@ -87,6 +89,7 @@ jobs:
           compression-level: 0
 
   windows-test:
+    if: github.triggering_actor == 'HughOzean'
     needs: build
     runs-on: windows-latest
     timeout-minutes: 20
@@ -122,6 +125,7 @@ jobs:
           compression-level: 0
 
   publish:
+    if: github.triggering_actor == 'HughOzean'
     needs: [check, build, windows-test]
     runs-on: ubuntu-latest
     timeout-minutes: 15

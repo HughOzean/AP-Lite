@@ -1,11 +1,12 @@
 name: Deploy download page
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
+    inputs:
+      approved:
+        description: 'I approve running this workflow for the selected main revision'
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -13,10 +14,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: inputs.approved && github.ref == 'refs/heads/main' && github.actor == 'HughOzean' && github.triggering_actor == 'HughOzean'
     permissions:
       contents: read
       pages: read
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +28,7 @@ jobs:
         with:
           path: docs
   deploy:
+    if: github.triggering_actor == 'HughOzean'
     needs: build
     runs-on: ubuntu-latest
     permissions:

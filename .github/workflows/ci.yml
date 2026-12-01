@@ -1,12 +1,17 @@
 name: Test
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      approved:
+        description: 'I approve running this workflow for the selected main revision'
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
   test:
+    if: inputs.approved && github.ref == 'refs/heads/main' && github.actor == 'HughOzean' && github.triggering_actor == 'HughOzean'
     strategy:
       fail-fast: false
       matrix:
