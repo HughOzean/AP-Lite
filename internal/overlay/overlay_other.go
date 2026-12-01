@@ -12,3 +12,5 @@ func SetVisible(enabled bool) error {
 }
 
 func SetText(string) {}
+
+func SetStyle(background, foreground, outline uint32, alpha uint8, shadow, stroke bool) {}

@@ -11,6 +11,8 @@ const copy = {
     previous:'上一首', next:'下一首', play:'播放', pause:'暂停', replay:'重新播放', seek:'播放进度', repeatOff:'列表循环关', repeatOn:'列表循环开',
     mute:'静音', unmute:'取消静音', volume:'音量', remove:'从列表移除', language:'界面语言', dark:'深色模式', autoFolder:'自动读取同文件夹音频',
     mini:'切换至迷你播放条', expand:'展开完整播放器', dragBar:'拖动播放条', floatingLyrics:'桌面悬浮歌词（置顶）',
+    subtitles:'字幕样式', subtitlePreview:'字幕预览', subtitleBackground:'背景板颜色', subtitleOpacity:'背景板不透明度',
+    subtitleForeground:'字幕颜色', subtitleShadow:'文字阴影', subtitleStroke:'文字描边', subtitleOutline:'描边颜色',
     minimize:'最小化', maximize:'最大化或还原窗口', quit:'关闭播放器',
     contextMenu:'添加到 Windows 右键菜单', associations:'默认音频播放器', setDefault:'设置默认播放器',
     macHint:'选择用 AP Lite 打开的文件格式。', winHint:'勾选文件格式后，在 Windows 默认应用中确认关联。',
@@ -23,6 +25,8 @@ const copy = {
     previous:'Previous track', next:'Next track', play:'Play', pause:'Pause', replay:'Play again', seek:'Seek', repeatOff:'Repeat playlist off', repeatOn:'Repeat playlist on',
     mute:'Mute', unmute:'Unmute', volume:'Volume', remove:'Remove from playlist', language:'Language', dark:'Dark mode', autoFolder:'Load audio from the same folder',
     mini:'Switch to mini player', expand:'Expand player', dragBar:'Drag playback bar', floatingLyrics:'Always-on-top desktop lyrics',
+    subtitles:'Subtitle appearance', subtitlePreview:'Subtitle preview', subtitleBackground:'Background color', subtitleOpacity:'Background opacity',
+    subtitleForeground:'Text color', subtitleShadow:'Text shadow', subtitleStroke:'Text outline', subtitleOutline:'Outline color',
     minimize:'Minimize', maximize:'Maximize or restore window', quit:'Close player',
     contextMenu:'Add to Windows context menu', associations:'Default audio player', setDefault:'Set default player',
     macHint:'Select the file types to open with AP Lite.', winHint:'Choose file types, then confirm their associations in Windows Default apps.',
@@ -48,7 +52,9 @@ const paths = {
   active:'<path d="M5 9v6m7-11v16m7-13v10" stroke-width="3"/>'
 };
 
-let settings = {language:'zh', dark:true, autoFolder:false, floatingLyrics:false, contextMenu:false, formats:[], volume:.8, platform:''};
+const defaultSubtitleStyle = {background:'#29292a', opacity:92, foreground:'#efb585', shadow:false, stroke:false, outline:'#171717'};
+let settings = {language:'zh', dark:true, autoFolder:false, floatingLyrics:false, contextMenu:false, formats:[], volume:.8, platform:'', subtitleStyle:{...defaultSubtitleStyle}};
+let subtitleDraft = null;
 let mini = false, changingMode = false;
 let polling = false, pollRequested = false;
 let tracks = [], current = null, status = 'stopped', position = 0, lines = [];
@@ -95,7 +101,26 @@ function showVolume() {
   label($('mute'), settings.volume ? 'mute' : 'unmute');
 }
 function readSettings(value) {
-  return {...settings, ...value, formats: Array.isArray(value?.formats) ? value.formats : []};
+  return {...settings, ...value, formats: Array.isArray(value?.formats) ? value.formats : [],
+    subtitleStyle:{...defaultSubtitleStyle, ...value?.subtitleStyle}};
+}
+function drawSubtitleStyle() {
+  const style = {...settings.subtitleStyle, ...subtitleDraft};
+  const css = document.documentElement.style;
+  const alpha = Math.round(style.opacity * 255 / 100).toString(16).padStart(2, '0');
+  css.setProperty('--subtitle-background', style.background + alpha);
+  css.setProperty('--subtitle-foreground', style.foreground);
+  css.setProperty('--subtitle-stroke', style.stroke ? '1.5px ' + style.outline : '0 transparent');
+  css.setProperty('--subtitle-shadow', style.shadow ? '0 2px 3px rgba(0,0,0,.85)' : 'none');
+  $('opacity-value').textContent = style.opacity + '%';
+  $('subtitle-opacity').setAttribute('aria-valuetext', style.opacity + '%');
+  for (const input of $('subtitle-settings').querySelectorAll('[data-subtitle]')) {
+    const key = input.dataset.subtitle;
+    if (input.type === 'checkbox') input.checked = style[key];
+    else if (input.value !== String(style[key])) input.value = style[key];
+    if (key === 'outline') input.disabled = !style.stroke;
+  }
+  rangeFill($('subtitle-opacity'));
 }
 let updateState = {status:'idle', current:''};
 const updateLabels = {idle:'updateIdle', checking:'updateChecking', downloading:'updateDownloading',
@@ -130,6 +155,7 @@ function translate() {
   $('set-default').disabled = !settings.formats.length;
   for (const [track, row] of rowFor) labelRemove(row, track);
   showVolume();
+  drawSubtitleStyle();
   drawPlayer();
 }
 
@@ -456,7 +482,8 @@ function savePreferences(changes) {
     if (seq === settingsRevision && result) { settings = readSettings(result); translate(); }
   }).catch(async error => {
     if (seq === settingsRevision) {
-      try { settings = readSettings(await api().GetSettings()); } finally { translate(); }
+      const persisted = await api().GetSettings();
+      if (seq === settingsRevision) { settings = readSettings(persisted); translate(); }
     }
     throw error;
   });
@@ -499,6 +526,22 @@ function setup() {
   $('language').onchange = e => handle(savePreferences({language:e.target.value}));
   $('dark').onchange = e => handle(savePreferences({dark:e.target.checked}));
   $('floating-lyrics').onchange = e => handle(savePreferences({floatingLyrics:e.target.checked}));
+  for (const input of $('subtitle-settings').querySelectorAll('[data-subtitle]')) {
+    const key = input.dataset.subtitle;
+    function value() {
+      if (input.type === 'checkbox') return input.checked;
+      if (input.type === 'range') return input.valueAsNumber;
+      return input.value;
+    }
+    input.oninput = () => {
+      subtitleDraft = {[key]:value()};
+      drawSubtitleStyle();
+    };
+    input.onchange = () => {
+      subtitleDraft = null;
+      handle(savePreferences({subtitleStyle:{...settings.subtitleStyle, [key]:value()}}));
+    };
+  }
   $('auto-folder').onchange = e => handle(savePreferences({autoFolder:e.target.checked}));
   $('context-menu').onchange = e => handle(savePreferences({contextMenu:e.target.checked}));
   $('set-default').onclick = () => handle((async () => {
@@ -521,6 +564,8 @@ function setup() {
   };
   $('close-settings').onclick = () => $('settings').close();
   $('settings').addEventListener('close', () => {
+    subtitleDraft = null;
+    drawSubtitleStyle();
     if ($('settings').contains($('message'))) { $('message').hidden = true; document.body.append($('message')); }
     $('settings-button').focus();
   });

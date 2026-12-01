@@ -21,8 +21,6 @@ var (
 	postMessage       = user.NewProc("PostMessageW")
 	setWindowPos      = user.NewProc("SetWindowPos")
 	showWindow        = user.NewProc("ShowWindow")
-	destroyWindow     = user.NewProc("DestroyWindow")
-	layeredAlpha      = user.NewProc("SetLayeredWindowAttributes")
 	getForeground     = user.NewProc("GetForegroundWindow")
 	monitorFromWindow = user.NewProc("MonitorFromWindow")
 	monitorInfo       = user.NewProc("GetMonitorInfoW")
@@ -31,14 +29,8 @@ var (
 	getDPI            = user.NewProc("GetDpiForWindow")
 	setWindowRegion   = user.NewProc("SetWindowRgn")
 	loadCursor        = user.NewProc("LoadCursorW")
-	invalidate        = user.NewProc("InvalidateRect")
-	beginPaint        = user.NewProc("BeginPaint")
-	endPaint          = user.NewProc("EndPaint")
 	drawText          = user.NewProc("DrawTextW")
-	fillRect          = user.NewProc("FillRect")
 	roundRegion       = gdi.NewProc("CreateRoundRectRgn")
-	stockObject       = gdi.NewProc("GetStockObject")
-	setBrushColor     = gdi.NewProc("SetDCBrushColor")
 	createFont        = gdi.NewProc("CreateFontW")
 	selectObject      = gdi.NewProc("SelectObject")
 	deleteObject      = gdi.NewProc("DeleteObject")
@@ -47,7 +39,6 @@ var (
 )
 
 const (
-	wmPaint           = 0x000f
 	wmEraseBackground = 0x0014
 	wmMouseActivate   = 0x0021
 	wmDisplayChange   = 0x007e
@@ -92,25 +83,27 @@ type monitor struct {
 	flags        uint32
 }
 
-type paintStruct struct {
-	dc              uintptr
-	erase           int32
-	rect            windows.Rect
-	restore, update int32
-	reserved        [32]byte
+type windowsCaptionStyle struct {
+	background, foreground, outline uint32
+	alpha                           uint8
+	shadow, stroke                  bool
 }
 
-var desired struct {
+type overlayRequest struct {
 	sync.Mutex
 	enabled bool
 	line    string
 	hwnd    uintptr
+	style   windowsCaptionStyle
 }
+
+var desired = overlayRequest{style: windowsCaptionStyle{background: 0x29292a, foreground: 0xefb585, alpha: 237}}
 
 // Only the window's message-loop thread accesses these GDI resources.
 var drawing struct {
 	line    *uint16
 	font    uintptr
+	style   windowsCaptionStyle
 	visible bool
 }
 
@@ -168,6 +161,19 @@ func SetText(text string) {
 	}
 }
 
+func SetStyle(background, foreground, outline uint32, alpha uint8, shadow, stroke bool) {
+	desired.Lock()
+	defer desired.Unlock()
+	style := windowsCaptionStyle{background, foreground, outline, alpha, shadow, stroke}
+	if desired.style == style {
+		return
+	}
+	desired.style = style
+	if desired.enabled && desired.hwnd != 0 {
+		postMessage.Call(desired.hwnd, wmUpdateLine, 0, 0)
+	}
+}
+
 var (
 	className = windows.StringToUTF16Ptr("APLite.Lyrics.Panel")
 	title     = windows.StringToUTF16Ptr("AP Lite Lyrics")
@@ -194,10 +200,6 @@ func newLyricsWindow() (uintptr, error) {
 		uintptr(unsafe.Pointer(className)), uintptr(unsafe.Pointer(title)), wsPopup, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, instance, 0)
 	if hwnd == 0 {
 		return 0, fmt.Errorf("create lyrics panel: %w", err)
-	}
-	if ok, _, err := layeredAlpha.Call(hwnd, 0, 237, 2); ok == 0 {
-		destroyWindow.Call(hwnd)
-		return 0, fmt.Errorf("initialize lyrics panel: %w", err)
 	}
 	arrange(hwnd, dpiFor(hwnd), true, nil)
 	return hwnd, nil
@@ -253,19 +255,23 @@ func arrange(hwnd uintptr, dpi int32, initial bool, suggested *windows.Rect) {
 			deleteObject.Call(rgn)
 		}
 	}
-	font, _, _ := createFont.Call(uintptr(-scaled(22, dpi)), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(fontName)))
+	// Grayscale antialiasing produces an orientation-independent glyph mask.
+	font, _, _ := createFont.Call(uintptr(-scaled(22, dpi)), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, uintptr(unsafe.Pointer(fontName)))
 	if font != 0 {
 		if drawing.font != 0 {
 			deleteObject.Call(drawing.font)
 		}
 		drawing.font = font
 	}
-	invalidate.Call(hwnd, 0, 0)
+	if drawing.visible {
+		renderLayer(hwnd)
+	}
 }
 
 func refresh(hwnd uintptr) {
 	desired.Lock()
 	line, visible := desired.line, desired.enabled && desired.line != ""
+	drawing.style = desired.style
 	desired.Unlock()
 	if !visible {
 		if drawing.visible {
@@ -275,47 +281,21 @@ func refresh(hwnd uintptr) {
 		return
 	}
 	drawing.line, _ = windows.UTF16PtrFromString(line)
-	invalidate.Call(hwnd, 0, 0)
+	if !renderLayer(hwnd) {
+		showWindow.Call(hwnd, 0)
+		drawing.visible = false
+		return
+	}
 	if !drawing.visible {
 		setWindowPos.Call(hwnd, topmost, 0, 0, 0, 0, posNoMove|posNoSize|posNoActivate|posShow)
 		drawing.visible = true
 	}
 }
 
-func paint(hwnd uintptr) {
-	var ps paintStruct
-	dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
-	if dc == 0 {
-		return
-	}
-	defer endPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
-	var rect windows.Rect
-	getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&rect)))
-	brush, _, _ := stockObject.Call(18) // DC_BRUSH
-	setBrushColor.Call(dc, 0x2a2929)
-	fillRect.Call(dc, uintptr(unsafe.Pointer(&rect)), brush)
-	if drawing.line == nil {
-		return
-	}
-	old, _, _ := selectObject.Call(dc, drawing.font)
-	defer selectObject.Call(dc, old)
-	setTextColor.Call(dc, 0x85b5ef) // COLORREF in BGR order
-	setBgMode.Call(dc, 1)
-	margin := scaled(16, dpiFor(hwnd))
-	rect.Left += margin
-	rect.Right -= margin
-	// Center a single line, keeping ampersands literal and clipping at a glyph boundary.
-	const flags = 0x01 | 0x04 | 0x20 | 0x800 | 0x8000 // CENTER, VCENTER, SINGLELINE, NOPREFIX, END_ELLIPSIS
-	drawText.Call(dc, uintptr(unsafe.Pointer(drawing.line)), ^uintptr(0), uintptr(unsafe.Pointer(&rect)), flags)
-}
-
 func windowProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 	switch msg {
 	case wmUpdateLine:
 		refresh(hwnd)
-		return 0
-	case wmPaint:
-		paint(hwnd)
 		return 0
 	case wmEraseBackground:
 		return 1

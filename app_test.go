@@ -31,6 +31,7 @@ func TestPreferencesRoundTrip(t *testing.T) {
 	s.Dark = false
 	s.Language = "en"
 	s.Volume = 0
+	s.SubtitleStyle = SubtitleStyle{Background: "#0011AA", Opacity: 0, Foreground: "#ddeeff", Shadow: true, Stroke: true, Outline: "#000000"}
 	s.Formats = []string{}
 	if _, err := app.SaveSettings(s); err != nil {
 		t.Fatal(err)
@@ -48,5 +49,36 @@ func TestPreferencesRoundTrip(t *testing.T) {
 	}
 	if _, err = os.Stat(path); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLegacySubtitlePreferences(t *testing.T) {
+	temp := t.TempDir()
+	t.Setenv("HOME", temp)
+	t.Setenv("AppData", temp)
+	t.Setenv("XDG_CONFIG_HOME", temp)
+	path, err := settingsPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"language":"en","volume":0.25}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	app := newApp()
+	s := app.GetSettings()
+	if s.Language != "en" || s.Volume != .25 || s.SubtitleStyle != defaultSubtitleStyle {
+		t.Fatalf("legacy preferences: %+v", s)
+	}
+	s.SubtitleStyle.Opacity = 101
+	if _, err := app.SaveSettings(s); err == nil {
+		t.Fatal("invalid opacity accepted")
+	}
+	s.SubtitleStyle.Opacity = 100
+	s.SubtitleStyle.Foreground = "#zzbbbb"
+	if _, err := app.SaveSettings(s); err == nil {
+		t.Fatal("invalid color accepted")
 	}
 }

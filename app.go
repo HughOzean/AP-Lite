@@ -21,14 +21,15 @@ import (
 )
 
 type Settings struct {
-	Language       string   `json:"language"`
-	Dark           bool     `json:"dark"`
-	AutoFolder     bool     `json:"autoFolder"`
-	FloatingLyrics bool     `json:"floatingLyrics"`
-	ContextMenu    bool     `json:"contextMenu"`
-	Formats        []string `json:"formats"`
-	Volume         float64  `json:"volume"`
-	Platform       string   `json:"platform"`
+	SubtitleStyle  SubtitleStyle `json:"subtitleStyle"`
+	Language       string        `json:"language"`
+	Dark           bool          `json:"dark"`
+	AutoFolder     bool          `json:"autoFolder"`
+	FloatingLyrics bool          `json:"floatingLyrics"`
+	ContextMenu    bool          `json:"contextMenu"`
+	Formats        []string      `json:"formats"`
+	Volume         float64       `json:"volume"`
+	Platform       string        `json:"platform"`
 }
 type App struct {
 	mu        sync.Mutex
@@ -51,12 +52,17 @@ func settingsPath() (string, error) {
 	return filepath.Join(dir, "AP Lite", "settings.json"), nil
 }
 func newApp() *App {
-	settings := Settings{Language: "zh", Dark: true, Volume: .8, Formats: []string{"wav", "mp3", "flac", "ogg", "aud", "wma"}, Platform: runtime.GOOS}
+	settings := Settings{SubtitleStyle: defaultSubtitleStyle, Language: "zh", Dark: true, Volume: .8, Formats: []string{"wav", "mp3", "flac", "ogg", "aud", "wma"}, Platform: runtime.GOOS}
 	if path, err := settingsPath(); err == nil {
 		if raw, err := os.ReadFile(path); err == nil {
 			candidate := settings
-			if err = json.Unmarshal(raw, &candidate); err == nil && validSettings(candidate) {
-				settings = candidate
+			if err = json.Unmarshal(raw, &candidate); err == nil {
+				if !candidate.SubtitleStyle.valid() {
+					candidate.SubtitleStyle = defaultSubtitleStyle
+				}
+				if validSettings(candidate) {
+					settings = candidate
+				}
 			}
 		}
 	}
@@ -70,7 +76,7 @@ func newApp() *App {
 	return app
 }
 func validSettings(s Settings) bool {
-	if s.Language != "zh" && s.Language != "en" || s.Volume < 0 || s.Volume > 1 || math.IsNaN(s.Volume) {
+	if !s.SubtitleStyle.valid() || s.Language != "zh" && s.Language != "en" || s.Volume < 0 || s.Volume > 1 || math.IsNaN(s.Volume) {
 		return false
 	}
 	allowed := platform.SupportedFormats()
@@ -84,6 +90,7 @@ func validSettings(s Settings) bool {
 func (a *App) startup(ctx context.Context) {
 	a.mu.Lock()
 	a.ctx = ctx
+	a.settings.SubtitleStyle.apply()
 	a.lyrics.ended = func() { wruntime.EventsEmit(ctx, "playback-ended") }
 	if a.settings.FloatingLyrics {
 		if err := a.lyrics.enable(true); err != nil {
@@ -105,6 +112,9 @@ func (a *App) GetSettings() Settings { a.mu.Lock(); defer a.mu.Unlock(); return 
 func (a *App) SaveSettings(s Settings) (Settings, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if s.SubtitleStyle == (SubtitleStyle{}) {
+		s.SubtitleStyle = a.settings.SubtitleStyle
+	}
 	if !validSettings(s) {
 		return a.settings, errors.New("invalid preferences")
 	}
@@ -150,6 +160,9 @@ func (a *App) SaveSettings(s Settings) (Settings, error) {
 		} else {
 			wruntime.WindowSetLightTheme(a.ctx)
 		}
+	}
+	if s.SubtitleStyle != a.settings.SubtitleStyle {
+		s.SubtitleStyle.apply()
 	}
 	a.settings = s
 	a.engine.SetVolume(s.Volume)

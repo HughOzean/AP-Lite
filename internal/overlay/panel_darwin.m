@@ -1,4 +1,19 @@
 #import <AppKit/AppKit.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+// Drawing and style updates are both confined to the AppKit main thread.
+static struct {
+    uint32_t background, foreground, outline;
+    uint8_t alpha;
+    bool shadow, stroke;
+} style = {0x292929, 0xEFB585, 0x000000, 235, false, false};
+
+static NSColor *subtitleColor(uint32_t rgb, uint8_t alpha) {
+    return [NSColor colorWithSRGBRed:((rgb >> 16) & 255) / 255.0
+                               green:((rgb >> 8) & 255) / 255.0
+                                blue:(rgb & 255) / 255.0 alpha:alpha / 255.0];
+}
 
 @interface APLyricsPanel : NSPanel
 @end
@@ -16,21 +31,32 @@
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
 - (void)mouseDown:(NSEvent *)event { [self.window performWindowDragWithEvent:event]; }
 - (void)drawRect:(NSRect)dirtyRect {
+    NSRectFillUsingOperation(dirtyRect, NSCompositingOperationClear);
     NSRect rect = NSInsetRect(self.bounds, 1, 1);
     NSBezierPath *background = [NSBezierPath bezierPathWithRoundedRect:rect xRadius:12 yRadius:12];
-    [[NSColor colorWithCalibratedWhite:0.16 alpha:0.92] setFill];
+    [subtitleColor(style.background, style.alpha) setFill];
     [background fill];
-    [[NSColor colorWithCalibratedWhite:0.55 alpha:0.34] setStroke];
-    [background stroke];
 
     NSMutableParagraphStyle *paragraph = [[[NSMutableParagraphStyle alloc] init] autorelease];
     paragraph.alignment = NSTextAlignmentCenter;
     paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSDictionary *attrs = @{
+    NSMutableDictionary *attrs = [NSMutableDictionary dictionaryWithDictionary:@{
         NSFontAttributeName: [NSFont systemFontOfSize:22 weight:NSFontWeightSemibold],
-        NSForegroundColorAttributeName: [NSColor colorWithCalibratedRed:0.94 green:0.71 blue:0.52 alpha:1],
+        NSForegroundColorAttributeName: subtitleColor(style.foreground, 255),
         NSParagraphStyleAttributeName: paragraph
-    };
+    }];
+    if (style.stroke) {
+        // Negative width draws the outline and the normal glyph fill together.
+        attrs[NSStrokeWidthAttributeName] = @(-3.0);
+        attrs[NSStrokeColorAttributeName] = subtitleColor(style.outline, 255);
+    }
+    if (style.shadow) {
+        NSShadow *shadow = [[[NSShadow alloc] init] autorelease];
+        shadow.shadowColor = [NSColor colorWithWhite:0 alpha:0.85];
+        shadow.shadowOffset = NSMakeSize(0, -1);
+        shadow.shadowBlurRadius = 3;
+        attrs[NSShadowAttributeName] = shadow;
+    }
     CGFloat h = ceil([self.line sizeWithAttributes:attrs].height);
     [self.line drawInRect:NSMakeRect(16, floor((NSHeight(rect)-h)/2), NSWidth(rect)-32, h) withAttributes:attrs];
 }
@@ -69,7 +95,7 @@ static void makePanel(void) {
     panel.releasedWhenClosed = NO;
     panel.opaque = NO;
     panel.backgroundColor = NSColor.clearColor;
-    panel.hasShadow = YES;
+    panel.hasShadow = NO;
     panel.excludedFromWindowsMenu = YES;
     panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
         NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
@@ -124,4 +150,17 @@ void apLyricsText(const char *text) {
         }
     });
     [copy release];
+}
+
+void apLyricsStyle(uint32_t background, uint32_t foreground, uint32_t outline,
+                   uint8_t alpha, bool shadow, bool stroke) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        style.background = background;
+        style.foreground = foreground;
+        style.outline = outline;
+        style.alpha = alpha;
+        style.shadow = shadow;
+        style.stroke = stroke;
+        [lyricsView setNeedsDisplay:YES];
+    });
 }

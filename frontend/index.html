@@ -27,7 +27,7 @@
       <div class="status-line"><span id="status-dot"></span><span id="status-label">待播放</span></div>
       <h1 id="track-title" dir="auto">尚未选择音频</h1>
       <div id="track-detail" class="track-detail"><span id="track-format"></span><span id="track-artist" dir="auto"></span></div>
-      <div id="lyrics" class="lyrics" dir="auto" hidden></div>
+      <div id="lyrics" class="lyrics caption" dir="auto" hidden></div>
       <div class="seek-row"><time id="elapsed">0:00</time><input id="seek" type="range" min="0" max="1" step=".1" value="0" data-label="seek" disabled><time id="duration">0:00</time></div>
       <div class="transport">
         <div class="buttons">
@@ -71,6 +71,18 @@
       <label class="option" for="floating-lyrics"><span data-text="floatingLyrics">桌面悬浮歌词（置顶）</span><input id="floating-lyrics" class="switch" type="checkbox" role="switch"></label>
       <label class="option" for="auto-folder"><span data-text="autoFolder">自动读取同文件夹音频</span><input id="auto-folder" class="switch" type="checkbox" role="switch"></label>
       <label class="option" id="context-option" for="context-menu" hidden><span data-text="contextMenu">添加到右键菜单</span><input id="context-menu" class="switch" type="checkbox" role="switch"></label>
+      <fieldset id="subtitle-settings">
+        <legend data-text="subtitles">字幕样式</legend>
+        <div class="subtitle-preview"><span class="caption" data-text="subtitlePreview">字幕预览</span></div>
+        <label class="option"><span data-text="subtitleBackground">背景板颜色</span><input type="color" data-subtitle="background"></label>
+        <label class="option" for="subtitle-opacity"><span data-text="subtitleOpacity">背景板不透明度</span>
+          <span class="opacity-control"><input id="subtitle-opacity" type="range" min="0" max="100" step="1" data-subtitle="opacity"><span id="opacity-value" aria-hidden="true"></span></span>
+        </label>
+        <label class="option"><span data-text="subtitleForeground">字幕颜色</span><input type="color" data-subtitle="foreground"></label>
+        <label class="option"><span data-text="subtitleShadow">文字阴影</span><input type="checkbox" class="switch" role="switch" data-subtitle="shadow"></label>
+        <label class="option"><span data-text="subtitleStroke">文字描边</span><input type="checkbox" class="switch" role="switch" data-subtitle="stroke"></label>
+        <label class="option"><span data-text="subtitleOutline">描边颜色</span><input type="color" data-subtitle="outline"></label>
+      </fieldset>
       <fieldset><legend data-text="associations">默认音频播放器</legend><p id="associate-hint"></p><div id="formats"></div>
       <button id="set-default" type="button" class="secondary-button" data-text="setDefault">设置默认播放器</button></fieldset>
       <fieldset id="update-section"><legend data-text="updates">软件更新</legend>

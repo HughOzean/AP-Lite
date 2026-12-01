@@ -38,7 +38,9 @@ h1{margin:8px 0 2px;font-size:clamp(23px,4vw,30px);font-weight:620;letter-spacin
 .track-detail{display:flex;align-items:center;min-height:23px;gap:9px;color:var(--muted);font-size:12px}
 #track-format:not(:empty){border:1px solid var(--edge);padding:1px 5px;border-radius:4px;font:600 10px/1.45 ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.025em}
 #track-artist,.lyrics{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.lyrics{min-height:19px;font-size:13px;color:var(--orange);margin-top:5px}
+.lyrics{min-height:23px;max-width:100%;width:fit-content;padding:2px 8px;font-size:13px;margin-top:5px}
+.caption{color:var(--subtitle-foreground);background-color:var(--subtitle-background);border-radius:5px;text-shadow:var(--subtitle-shadow);-webkit-text-stroke:var(--subtitle-stroke);paint-order:stroke fill}
+.lyrics:empty{background:transparent}
 .seek-row{display:flex;align-items:center;gap:11px;margin:12px 0 10px}
 time,.track-index,.track-time,#count{font-variant-numeric:tabular-nums}
 time{font-size:11px;line-height:1;color:var(--muted);min-width:27px}
@@ -92,11 +94,23 @@ dialog{padding:0;max-width:calc(100vw - 32px);width:400px;max-height:calc(100vh 
 dialog::backdrop{background:#1118}
 .dialog-head{padding:12px 16px 12px 20px;border-bottom:1px solid var(--line)}
 .dialog-body{padding:2px 20px 20px}
+dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.dialog-head{flex:none}
+.dialog-body{overflow-y:auto;overscroll-behavior:contain}
 .option{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
 select{font-size:12px;background:var(--raised);color:var(--ink);border:1px solid var(--edge);border-radius:5px;padding:4px 6px}
 .switch{appearance:none;-webkit-appearance:none;width:31px;height:18px;border-radius:15px;background:var(--rail);cursor:pointer;margin:0;position:relative}
 .switch:after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;background:var(--ink);border-radius:50%}.switch:checked{background:var(--orange)}.switch:checked:after{left:16px;background:var(--orange-ink)}
 fieldset{padding:0;margin:19px 0 0;border:0}legend{font-size:13px;font-weight:620;padding:0}fieldset p{color:var(--muted);font-size:12px;margin:4px 0 12px}
+#subtitle-settings{min-width:0}
+#subtitle-settings .option{min-height:37px}
+#subtitle-settings input[type=color]{width:34px;height:24px;padding:2px;cursor:pointer;background:var(--head);border:1px solid var(--edge);border-radius:5px}
+#subtitle-settings input[type=color]:disabled{opacity:.5;cursor:default}
+.subtitle-preview{display:grid;place-items:center;min-height:64px;margin:8px 0 3px;padding:8px;border-radius:7px;background:repeating-conic-gradient(var(--head) 0 25%,var(--raised) 0 50%) 0 0/16px 16px}
+.subtitle-preview .caption{padding:5px 12px;font-size:18px;font-weight:600}
+.opacity-control{display:flex;align-items:center;justify-content:flex-end;gap:7px;max-width:52%;min-width:0}
+.opacity-control input{width:84px}
+#opacity-value{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 #formats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .format-option{display:inline-flex;align-items:center;gap:4px;font-size:11px;border:1px solid var(--edge);border-radius:5px;padding:4px 6px;cursor:pointer}
 .format-option input{accent-color:var(--orange);margin:0}
