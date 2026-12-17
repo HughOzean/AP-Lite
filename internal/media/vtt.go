@@ -64,7 +64,7 @@ func parseVTTCue(block string) (vttCue, bool) {
 	}
 	// Strip markup before decoding character references so escaped tags stay literal.
 	plain := html.UnescapeString(vttTag.ReplaceAllString(payload, ""))
-	plain = strings.Join(strings.Fields(plain), " ")
+	plain = strings.TrimSpace(plain)
 	return vttCue{startMS, endMS, plain}, plain != ""
 }
 

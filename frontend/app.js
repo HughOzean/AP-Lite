@@ -182,6 +182,7 @@ function drawClock(seconds) {
   if ($('lyrics').textContent !== lyric) {
     $('lyrics').textContent = lyric;
     $('lyrics').title = lyric;
+    $('lyrics').scrollTop = 0;
   }
 }
 function drawPlayer() {

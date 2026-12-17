@@ -19,6 +19,10 @@ var (
 	getMessage        = user.NewProc("GetMessageW")
 	dispatchMessage   = user.NewProc("DispatchMessageW")
 	postMessage       = user.NewProc("PostMessageW")
+	setTimer          = user.NewProc("SetTimer")
+	killTimer         = user.NewProc("KillTimer")
+	getWindow         = user.NewProc("GetWindow")
+	getCursorPos      = user.NewProc("GetCursorPos")
 	setWindowPos      = user.NewProc("SetWindowPos")
 	showWindow        = user.NewProc("ShowWindow")
 	getForeground     = user.NewProc("GetForegroundWindow")
@@ -44,6 +48,11 @@ const (
 	wmDisplayChange   = 0x007e
 	wmNCHitTest       = 0x0084
 	wmDPIChanged      = 0x02e0
+	wmTimer           = 0x0113
+	wmMoving          = 0x0216
+	wmEnterSizeMove   = 0x0231
+	wmExitSizeMove    = 0x0232
+	wmMouseWheel      = 0x020a
 	wmUpdateLine      = 0x8001 // WM_APP + 1
 
 	exTopmost    = 0x00000008
@@ -101,10 +110,15 @@ var desired = overlayRequest{style: windowsCaptionStyle{background: 0x29292a, fo
 
 // Only the window's message-loop thread accesses these GDI resources.
 var drawing struct {
-	line    *uint16
-	font    uintptr
-	style   windowsCaptionStyle
-	visible bool
+	line                               *uint16
+	text                               string
+	dpi, textHeight, scroll, maxScroll int32
+	center, bottom                     int32
+	dragOffset                         [2]int32
+	moving                             bool
+	font                               uintptr
+	style                              windowsCaptionStyle
+	visible                            bool
 }
 
 func SetVisible(enabled bool) error {
@@ -193,15 +207,17 @@ func newLyricsWindow() (uintptr, error) {
 		return 0, fmt.Errorf("register lyrics panel: %w", err)
 	}
 	foreground, _, _ := getForeground.Call()
-	work := workArea(foreground)
-	w, h := dimensions(work, dpiFor(foreground))
-	x, y := work.Left+(work.Right-work.Left-w)/2, work.Bottom-h-48
+	work := screenFor(foreground).work
+	dpi := dpiFor(foreground)
+	w, h := min(scaled(540, dpi), work.Right-work.Left), scaled(52, dpi)
+	drawing.center = work.Left + (work.Right-work.Left)/2
+	drawing.bottom = work.Bottom - scaled(48, dpi)
+	x, y := drawing.center-w/2, drawing.bottom-h
 	hwnd, _, err := createWindow.Call(exTopmost|exToolWindow|exLayered|exNoActivate,
 		uintptr(unsafe.Pointer(className)), uintptr(unsafe.Pointer(title)), wsPopup, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, instance, 0)
 	if hwnd == 0 {
 		return 0, fmt.Errorf("create lyrics panel: %w", err)
 	}
-	arrange(hwnd, dpiFor(hwnd), true, nil)
 	return hwnd, nil
 }
 
@@ -214,58 +230,42 @@ func dpiFor(hwnd uintptr) int32 {
 	return 96
 }
 
-func workArea(hwnd uintptr) windows.Rect {
+func screenFor(hwnd uintptr) monitor {
 	hmon, _, _ := monitorFromWindow.Call(hwnd, 2) // MONITOR_DEFAULTTONEAREST
 	var info monitor
 	info.size = uint32(unsafe.Sizeof(info))
 	if ok, _, _ := monitorInfo.Call(hmon, uintptr(unsafe.Pointer(&info))); ok != 0 {
-		return info.work
+		return info
 	}
-	return windows.Rect{Right: 800, Bottom: 600}
+	fallback := windows.Rect{Right: 800, Bottom: 600}
+	return monitor{bounds: fallback, work: fallback}
 }
 
 func scaled(dip, dpi int32) int32 { return (dip*dpi + 48) / 96 }
-func dimensions(work windows.Rect, dpi int32) (int32, int32) {
-	return min(scaled(540, dpi), max(1, work.Right-work.Left-scaled(24, dpi))), scaled(52, dpi)
-}
 
-func arrange(hwnd uintptr, dpi int32, initial bool, suggested *windows.Rect) {
-	work := workArea(hwnd)
-	w, h := dimensions(work, dpi)
+func windowFrame(hwnd uintptr) windows.Rect {
 	var frame windows.Rect
 	getWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&frame)))
-	x := max(work.Left, min(frame.Left, work.Right-w))
-	y := max(work.Top, min(frame.Top, work.Bottom-h))
-	if initial {
-		x = work.Left + (work.Right-work.Left-w)/2
-		y = max(work.Top, work.Bottom-h-scaled(48, dpi))
+	return frame
+}
+
+const taskbarTimer = 1
+
+// Explorer can reorder its own topmost taskbar. Only check the stacking
+// order while a visible caption actually extends outside the work area.
+func watchTaskbar(hwnd uintptr, work windows.Rect) {
+	frame := windowFrame(hwnd)
+	if frame.Bottom > work.Bottom || frame.Top < work.Top || frame.Left < work.Left || frame.Right > work.Right {
+		setTimer.Call(hwnd, taskbarTimer, 750, 0)
+	} else {
+		killTimer.Call(hwnd, taskbarTimer)
 	}
-	// Windows provides the destination monitor's correctly scaled frame during
-	// a cross-monitor drag, before GetWindowRect reflects the new location.
-	if suggested != nil {
-		x, y = suggested.Left, suggested.Top
-		w, h = suggested.Right-x, suggested.Bottom-y
-	}
-	setWindowPos.Call(hwnd, topmost, uintptr(x), uintptr(y), uintptr(w), uintptr(h), posNoActivate)
-	radius := uintptr(scaled(22, dpi))
-	rgn, _, _ := roundRegion.Call(0, 0, uintptr(w+1), uintptr(h+1), radius, radius)
-	if rgn != 0 {
-		// The system takes ownership of a successfully assigned region.
-		if ok, _, _ := setWindowRegion.Call(hwnd, rgn, 1); ok == 0 {
-			deleteObject.Call(rgn)
-		}
-	}
-	// Grayscale antialiasing produces an orientation-independent glyph mask.
-	font, _, _ := createFont.Call(uintptr(-scaled(22, dpi)), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, uintptr(unsafe.Pointer(fontName)))
-	if font != 0 {
-		if drawing.font != 0 {
-			deleteObject.Call(drawing.font)
-		}
-		drawing.font = font
-	}
-	if drawing.visible {
-		renderLayer(hwnd)
-	}
+}
+
+func rememberPosition(hwnd uintptr) {
+	frame := windowFrame(hwnd)
+	drawing.center = frame.Left + (frame.Right-frame.Left)/2
+	drawing.bottom = frame.Bottom
 }
 
 func refresh(hwnd uintptr) {
@@ -273,19 +273,24 @@ func refresh(hwnd uintptr) {
 	line, visible := desired.line, desired.enabled && desired.line != ""
 	drawing.style = desired.style
 	desired.Unlock()
-	if !visible {
+	if drawing.moving && visible {
+		// Defer resizing until the native drag loop releases the cursor.
+		return
+	}
+	if line != drawing.text {
+		drawing.text = line
+		drawing.scroll = 0
+	}
+	screen := screenFor(hwnd)
+	if !visible || !layoutCaption(hwnd, line, screen) || !renderLayer(hwnd) {
+		killTimer.Call(hwnd, taskbarTimer)
 		if drawing.visible {
 			showWindow.Call(hwnd, 0)
 		}
 		drawing.visible = false
 		return
 	}
-	drawing.line, _ = windows.UTF16PtrFromString(line)
-	if !renderLayer(hwnd) {
-		showWindow.Call(hwnd, 0)
-		drawing.visible = false
-		return
-	}
+	watchTaskbar(hwnd, screen.work)
 	if !drawing.visible {
 		setWindowPos.Call(hwnd, topmost, 0, 0, 0, 0, posNoMove|posNoSize|posNoActivate|posShow)
 		drawing.visible = true
@@ -303,13 +308,52 @@ func windowProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 		return 2 // HTCAPTION
 	case wmMouseActivate:
 		return 3 // MA_NOACTIVATE
+	case wmEnterSizeMove:
+		frame := windowFrame(hwnd)
+		getCursorPos.Call(uintptr(unsafe.Pointer(&drawing.dragOffset)))
+		drawing.dragOffset[0] -= frame.Left
+		drawing.dragOffset[1] -= frame.Top
+		drawing.moving = true
+		return 0
+	case wmMoving:
+		// Follow the pointer even across the work-area edge at the taskbar.
+		var point [2]int32
+		if ok, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&point))); drawing.moving && ok != 0 {
+			rect := *(**windows.Rect)(unsafe.Pointer(&lparam))
+			w, h := rect.Right-rect.Left, rect.Bottom-rect.Top
+			rect.Left, rect.Top = point[0]-drawing.dragOffset[0], point[1]-drawing.dragOffset[1]
+			rect.Right, rect.Bottom = rect.Left+w, rect.Top+h
+			return 1
+		}
+	case wmExitSizeMove:
+		drawing.moving = false
+		rememberPosition(hwnd)
+		postMessage.Call(hwnd, wmUpdateLine, 0, 0)
+		return 0
 	case wmDPIChanged:
 		suggested := *(**windows.Rect)(unsafe.Pointer(&lparam))
-		arrange(hwnd, int32(wparam&0xffff), false, suggested)
+		setWindowPos.Call(hwnd, topmost, uintptr(suggested.Left), uintptr(suggested.Top),
+			uintptr(suggested.Right-suggested.Left), uintptr(suggested.Bottom-suggested.Top), posNoActivate)
+		rememberPosition(hwnd)
+		postMessage.Call(hwnd, wmUpdateLine, 0, 0)
 		return 0
 	case wmDisplayChange:
-		arrange(hwnd, dpiFor(hwnd), false, nil)
+		postMessage.Call(hwnd, wmUpdateLine, 0, 0)
 		return 0
+	case wmTimer:
+		if wparam == taskbarTimer && drawing.visible && !drawing.moving {
+			if above, _, _ := getWindow.Call(hwnd, 3); above != 0 { // GW_HWNDPREV
+				setWindowPos.Call(hwnd, topmost, 0, 0, 0, 0, posNoMove|posNoSize|posNoActivate)
+			}
+		}
+		return 0
+	case wmMouseWheel:
+		if drawing.maxScroll > 0 {
+			delta := int32(int16(wparam >> 16))
+			drawing.scroll = max(0, min(drawing.maxScroll, drawing.scroll-delta*scaled(48, drawing.dpi)/120))
+			renderLayer(hwnd)
+			return 0
+		}
 	}
 	r, _, _ := defaultProc.Call(hwnd, msg, wparam, lparam)
 	return r

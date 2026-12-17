@@ -30,15 +30,16 @@ button:active:enabled{transform:translateY(1px)}
 button:disabled{opacity:.43}
 main{min-height:0;flex:1;display:flex;flex-direction:column;padding:20px 24px;gap:16px}
 .player,.playlist{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-.player{padding:19px 22px 15px;position:relative;flex:none}
+.player{padding:19px 22px 15px;position:relative;display:flex;flex-direction:column;min-height:0}
+.player > :not(.lyrics){flex:none}
 .status-line{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:640;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 #status-dot{height:6px;width:6px;border-radius:50%;background:var(--quiet)}
 .player[data-status=playing] #status-dot{background:var(--orange)}
 h1{margin:8px 0 2px;font-size:clamp(23px,4vw,30px);font-weight:620;letter-spacing:-.045em;line-height:1.3;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .track-detail{display:flex;align-items:center;min-height:23px;gap:9px;color:var(--muted);font-size:12px}
 #track-format:not(:empty){border:1px solid var(--edge);padding:1px 5px;border-radius:4px;font:600 10px/1.45 ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.025em}
-#track-artist,.lyrics{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.lyrics{min-height:23px;max-width:100%;width:fit-content;padding:2px 8px;font-size:13px;margin-top:5px}
+#track-artist{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lyrics{min-height:23px;max-width:100%;width:fit-content;padding:2px 8px;font-size:13px;margin-top:5px;white-space:pre-line;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain}
 .caption{color:var(--subtitle-foreground);background-color:var(--subtitle-background);border-radius:5px;text-shadow:var(--subtitle-shadow);-webkit-text-stroke:var(--subtitle-stroke);paint-order:stroke fill}
 .lyrics:empty{background:transparent}
 .seek-row{display:flex;align-items:center;gap:11px;margin:12px 0 10px}
@@ -59,7 +60,8 @@ input[type=range]:disabled::-webkit-slider-thumb{opacity:0}
 .divider{width:1px;height:16px;margin:0 5px;background:var(--line)}
 #repeat[aria-pressed=true]{color:var(--orange);background:var(--tint)}
 .volume{gap:5px}#volume{width:78px}
-.playlist{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+/* Keep the playlist header and a full track accessible when a long cue needs scrolling. */
+.playlist{display:flex;flex-direction:column;flex:1;min-height:116px;overflow:hidden}
 .playlist-head{padding:13px 16px 13px 20px;border-bottom:1px solid var(--line);flex:none;gap:12px}
 .playlist-label{gap:9px}
 h2{font-size:16px;letter-spacing:-.025em;margin:0;font-weight:640}

@@ -70,8 +70,9 @@ func renderLayer(hwnd uintptr) bool {
 	margin := scaled(16, dpi)
 	client.Left += margin
 	client.Right -= margin
-	const flags = 0x01 | 0x04 | 0x20 | 0x800 | 0x8000 // CENTER, VCENTER, SINGLELINE, NOPREFIX, END_ELLIPSIS
-	drawText.Call(dc, uintptr(unsafe.Pointer(drawing.line)), ^uintptr(0), uintptr(unsafe.Pointer(&client)), flags)
+	client.Top = max(scaled(9, dpi), (client.Bottom-drawing.textHeight)/2) - drawing.scroll
+	client.Bottom = client.Top + drawing.textHeight
+	drawText.Call(dc, uintptr(unsafe.Pointer(drawing.line)), ^uintptr(0), uintptr(unsafe.Pointer(&client)), captionFlags)
 	flushGDI.Call() // Synchronize pending GDI writes before reading the DIB.
 	mask := image.NewAlpha(bounds)
 	for i := range mask.Pix {

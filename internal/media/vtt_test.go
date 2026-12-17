@@ -41,9 +41,9 @@ last line`
 		t.Fatal(err)
 	}
 	want := []Line{
-		{1.25, "Hello & <goodbye> 晚安"},
+		{1.25, "Hello & <goodbye>\n晚安"},
 		{3, "second voice"},
-		{4.5, "Hello & <goodbye> 晚安"},
+		{4.5, "Hello & <goodbye>\n晚安"},
 		{5, "no gap"},
 		{6, ""},
 		{3600.05, "last line"},
